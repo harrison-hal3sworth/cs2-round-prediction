@@ -702,7 +702,7 @@ calibration_results <- purrr::map_dfr(
         
         similar_rounds <- validate_results |>
             arrange(abs(pred - target)) |>
-            slice_head(n = 100)
+            slice_head(n = 500)
         
         tibble(
             target = target,
@@ -740,7 +740,7 @@ bootstrap_lookup <- purrr::map_dfr(
 
     similar_rounds <- validate_results |>
       arrange(abs(pred - target)) |>
-      slice_head(n = 100)
+      slice_head(n = 500)
 
     bootstrap_results <- purrr::map_dbl(
       seq_len(2000),
@@ -762,6 +762,8 @@ bootstrap_lookup <- purrr::map_dfr(
     )
   }
 )
+
+saveRDS(bootstrap_lookup, file = "r_shiny_apps/pre_game_forecast/models/bootstrap_lookup.rds")
 ```
 
 Maximum spending for CT: 44,000.
