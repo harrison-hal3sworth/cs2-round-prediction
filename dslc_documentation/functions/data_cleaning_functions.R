@@ -475,9 +475,6 @@ clean_data <- function(
   rounds <- rounds |>
     anti_join(bad_matches, by = c("file_id", "file_name"))
   
-  # Find round type for each team
-  rounds <- get_round_type(rounds)
-  
   # Calculate log diff equip
   rounds <- rounds |>
     mutate(log_diff_equip_gap_ct = log((ct_equip + 1) / (t_equip + 1)))
@@ -519,6 +516,9 @@ clean_data <- function(
         t_equip, ct_equip
       )
     )
+  
+  # Find round type for each team
+  rounds <- get_round_type(rounds)
   
   
   # Denote whether team_1 wins or loses
@@ -570,7 +570,8 @@ clean_data <- function(
       team_2_points,
       team_1_points_gap,
       round_num,
-      pistol_round,
+      round_type_team_1,
+      round_type_team_2,
       team_1_win,
       team_1_won_previous,
       winner,
@@ -596,7 +597,7 @@ clean_data <- function(
     # Remove pistol rounds from training only
     if (!include_pistol) {
       rounds$train_data <- rounds$train_data |>
-        filter(pistol_round == FALSE)
+        filter(round_type_team_1 != "pistol")
     }
     
     return(rounds)
@@ -604,7 +605,7 @@ clean_data <- function(
     
   if (!include_pistol) {
     rounds <- rounds |>
-      filter(pistol_round == FALSE)
+      filter(round_type_team_1 != "pistol")
   }
   
   # Select columns
@@ -621,7 +622,8 @@ clean_data <- function(
       team_2_points,
       team_1_points_gap,
       round_num,
-      pistol_round,
+      round_type_team_1,
+      round_type_team_2,
       team_1_win,
       team_1_won_previous,
       winner,
