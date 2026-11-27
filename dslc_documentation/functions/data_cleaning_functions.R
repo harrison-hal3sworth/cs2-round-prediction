@@ -588,6 +588,16 @@ clean_data <- function(
       team_1_equip_gap
     )
   
+  # Remove pistol rounds that do not have starting cash of 4000 for each team
+  bad_rounds <- rounds |>
+    filter(
+      round_type_team_1 == "pistol",
+      team_1_starting_cash != 4000 | team_2_starting_cash != 4000
+    ) |>
+    distinct(file_id, file_name)
+  
+  rounds <- rounds |>
+    anti_join(bad_rounds, by = c("file_id", "file_name"))
   
   # Split the data
   
