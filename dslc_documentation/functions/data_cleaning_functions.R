@@ -445,8 +445,10 @@ clean_data <- function(
   
   # If a team has no ranking or HLTV score of 0, don't include
   rounds <- rounds |> 
-    filter(!is.na(team_1_points) & !is.na(team_2_points)) |>
-    filter(team_1_points != 0 & team_2_points != 0)
+    mutate(
+      team_1_points = if_else(is.na(team_1_points), 0, team_1_points),
+      team_2_points = if_else(is.na(team_2_points), 0, team_2_points)
+    )
   
   # Don't include overtime games
   rounds <- remove_overtime(rounds)
@@ -544,7 +546,7 @@ clean_data <- function(
   }
   
   if (log_scale_skill_gap) {
-    rounds$team_1_points_gap <- log(rounds$team_1_points / rounds$team_2_points)
+    rounds$team_1_points_gap <- log((rounds$team_1_points + 1) / (rounds$team_2_points + 1))
   } else {
     rounds$team_1_points_gap <- rounds$team_1_points - rounds$team_2_points
   }
