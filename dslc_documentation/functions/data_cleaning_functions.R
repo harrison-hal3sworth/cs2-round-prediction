@@ -22,15 +22,22 @@ first_round_kill <- function(rounds, kills) {
   return(res)
 }
 
-is_pistol_round <- function(data) {
-  data |> 
+get_round_type <- function(data) {
+  data |>
     mutate(
-      pistol_round = if_else(
-        round_num %in% c(1, 13),
-        TRUE,
-        FALSE
-        )
+      round_type_team_1 = case_when(
+        round_num %in% c(1, 13) ~ "pistol",
+        team_1_purchase_cost <= 5000 ~ "eco",
+        team_1_purchase_cost <= 16250 ~ "half buy",
+        team_1_purchase_cost > 16250 ~ "full buy"
+      ),
+      round_type_team_2 = case_when(
+        round_num %in% c(1, 13) ~ "pistol",
+        team_2_purchase_cost <= 5000 ~ "eco",
+        team_2_purchase_cost <= 16250 ~ "half buy",
+        team_2_purchase_cost > 16250 ~ "full buy"
       )
+    )
 }
 
 remove_overtime <- function(data) {
@@ -468,8 +475,8 @@ clean_data <- function(
   rounds <- rounds |>
     anti_join(bad_matches, by = c("file_id", "file_name"))
   
-  # Find pistol rounds
-  rounds <- is_pistol_round(rounds)
+  # Find round type for each team
+  rounds <- get_round_type(rounds)
   
   # Calculate log diff equip
   rounds <- rounds |>
@@ -594,7 +601,7 @@ clean_data <- function(
     
     return(rounds)
   }
-  
+    
   if (!include_pistol) {
     rounds <- rounds |>
       filter(pistol_round == FALSE)
