@@ -7,7 +7,7 @@ player_slots_ui <- function(id) {
 }
 
 
-player_slots_server <- function(id, players, selected_player) {
+player_slots_server <- function(id, players, selected_player, on_select = NULL) {
   
   moduleServer(id, function(input, output, session) {
     
@@ -102,6 +102,7 @@ player_slots_server <- function(id, players, selected_player) {
         observeEvent(
           input[[paste0("edit_", player_index)]],
           {
+            if (!is.null(on_select)) on_select(player_index)
             selected_player(player_index)
           },
           ignoreInit = TRUE

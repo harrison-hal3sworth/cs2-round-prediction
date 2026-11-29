@@ -2,12 +2,59 @@
 player_buy_menu_server <- function(id,
                                    players,
                                    selected_player,
-                                   side) {
+                                   side,
+                                   custom_players = NULL,
+                                   use_custom_players = NULL,
+                                   custom_base_players = NULL,
+                                   edit_custom = NULL) {
   
   moduleServer(id, function(input, output, session) {
     
     ns <- session$ns
-    
+
+    # The left-side player cards always edit the actual team. Only a click on
+    # a custom purchase on the right opens the isolated custom-buy editor.
+    is_custom_editor <- function() {
+      !is.null(edit_custom) && isTRUE(edit_custom())
+    }
+
+    get_players <- function() {
+      if (is_custom_editor()) custom_players() else players()
+    }
+
+    set_players <- function(updated_players, sync_equipment_index = NULL) {
+      if (is_custom_editor()) {
+        custom_players(updated_players)
+      } else {
+        players(updated_players)
+
+        if (!is.null(custom_players) && !is.null(use_custom_players) &&
+            isTRUE(use_custom_players()) && !is.null(custom_base_players)) {
+          custom_current <- custom_players()
+          custom_base <- custom_base_players()
+
+          # Keep names/cash synchronized without erasing custom purchases.
+          for (i in seq_along(updated_players)) {
+            custom_current[[i]]$name <- updated_players[[i]]$name
+            custom_current[[i]]$starting_cash <- updated_players[[i]]$starting_cash
+            custom_base[[i]]$name <- updated_players[[i]]$name
+            custom_base[[i]]$starting_cash <- updated_players[[i]]$starting_cash
+          }
+
+          # An equipment edit from a left-side player card changes that
+          # player's actual starting loadout and therefore their custom-buy
+          # baseline. Other players' custom decisions remain untouched.
+          if (!is.null(sync_equipment_index)) {
+            custom_current[[sync_equipment_index]] <- updated_players[[sync_equipment_index]]
+            custom_base[[sync_equipment_index]] <- updated_players[[sync_equipment_index]]
+          }
+
+          custom_players(custom_current)
+          custom_base_players(custom_base)
+        }
+      }
+    }
+
     # Open popup
     observeEvent(selected_player(), {
       
@@ -15,7 +62,7 @@ player_buy_menu_server <- function(id,
       
       showModal(
         modalDialog(
-          title = "PLAYER BUY MENU",
+          title = if (is_custom_editor()) "CUSTOM BUY MENU" else "CURRENT TEAM EQUIPMENT",
           uiOutput(ns("menu_content")),
           footer = actionButton(
             ns("close"),
@@ -46,25 +93,31 @@ player_buy_menu_server <- function(id,
       index <- selected_player()
       req(index)
       
-      current <- players()
+      current <- get_players()
       current[[index]]$name <- input$player_name
       
-      players(current)
+      set_players(current)
       
     }, ignoreInit = TRUE)
     
     
     observeEvent(input$starting_cash, {
       
+      # Starting cash is fixed while editing a custom loadout. It is inherited
+      # from the player's original state when custom mode is enabled.
+      if (is_custom_editor()) {
+        return()
+      }
+      
       index <- selected_player()
       req(index)
       
-      current <- players()
+      current <- get_players()
       
       current[[index]]$starting_cash <-
         as.numeric(input$starting_cash)
       
-      players(current)
+      set_players(current)
       
     }, ignoreInit = TRUE)
     
@@ -79,11 +132,15 @@ player_buy_menu_server <- function(id,
       req(!is.null(payload$item))
       
       result <- apply_selection(
-        players = players(),
+        players = get_players(),
         player_index = index,
         item_id = payload$item,
         action = "select",
-        side = side()
+        side = side(),
+        enforce_affordability = is_custom_editor(),
+        base_player = if (is_custom_editor() && !is.null(custom_base_players)) {
+          custom_base_players()[[index]]
+        } else NULL
       )
       
       if (!is.null(result$message)) {
@@ -95,7 +152,7 @@ player_buy_menu_server <- function(id,
         
       } else {
         
-        players(result$players)
+        set_players(result$players, sync_equipment_index = index)
         
       }
       
@@ -112,11 +169,15 @@ player_buy_menu_server <- function(id,
       req(!is.null(payload$item))
       
       result <- apply_selection(
-        players = players(),
+        players = get_players(),
         player_index = index,
         item_id = payload$item,
         action = "deselect",
-        side = side()
+        side = side(),
+        enforce_affordability = is_custom_editor(),
+        base_player = if (is_custom_editor() && !is.null(custom_base_players)) {
+          custom_base_players()[[index]]
+        } else NULL
       )
       
       if (!is.null(result$message)) {
@@ -128,7 +189,7 @@ player_buy_menu_server <- function(id,
         
       } else {
         
-        players(result$players)
+        set_players(result$players, sync_equipment_index = index)
         
       }
       
@@ -136,29 +197,42 @@ player_buy_menu_server <- function(id,
     
     
     # Create an equipment tile
-    create_item_button <- function(item, player) {
+    create_item_button <- function(item, player, base_player = NULL) {
       
       selected <- FALSE
       quantity <- 0L
+      carried <- FALSE
       
       if (item$slot == "primary") {
         selected <- identical(player$primary, item$id)
+        carried <- !is.null(base_player) &&
+          !is.null(base_player$primary) &&
+          identical(base_player$primary, item$id)
       }
       
       if (item$slot == "pistol") {
         selected <- identical(player$pistol, item$id)
+        carried <- !is.null(base_player) &&
+          !is.null(base_player$pistol) &&
+          identical(base_player$pistol, item$id)
       }
       
       if (item$slot == "armor") {
         selected <- identical(player$armor, item$id)
+        carried <- !is.null(base_player) &&
+          !is.null(base_player$armor) &&
+          base_player$armor != "none" &&
+          identical(player$armor, base_player$armor)
       }
       
       if (item$slot == "defuse") {
         selected <- isTRUE(player$defuse_kit)
+        carried <- !is.null(base_player) && isTRUE(base_player$defuse_kit)
       }
       
       if (item$slot == "zeus") {
         selected <- isTRUE(player$zeus)
+        carried <- !is.null(base_player) && isTRUE(base_player$zeus)
       }
       
       if (item$slot == "utility") {
@@ -170,6 +244,9 @@ player_buy_menu_server <- function(id,
         }
         
         selected <- quantity > 0
+        if (!is.null(base_player) && item$id %in% names(base_player$utilities)) {
+          carried <- as.integer(base_player$utilities[[item$id]]) > 0L && selected
+        }
       }
       
       tags$button(
@@ -178,7 +255,8 @@ player_buy_menu_server <- function(id,
         
         class = paste(
           "buy-item",
-          if (selected) "selected" else ""
+          if (selected) "selected" else "",
+          if (selected && carried) "carried" else ""
         ),
         
         `data-item` = item$id,
@@ -206,7 +284,7 @@ player_buy_menu_server <- function(id,
     
     
     # Build a category section
-    create_category <- function(category, catalog, player) {
+    create_category <- function(category, catalog, player, base_player = NULL) {
       
       items <- catalog[catalog$category == category, ]
       
@@ -224,7 +302,7 @@ player_buy_menu_server <- function(id,
           
           lapply(seq_len(nrow(items)), function(i) {
             
-            create_item_button(items[i, ], player)
+            create_item_button(items[i, ], player, base_player)
             
           })
         )
@@ -238,7 +316,9 @@ player_buy_menu_server <- function(id,
       index <- selected_player()
       req(index)
       
-      player <- players()[[index]]
+      player <- get_players()[[index]]
+      is_custom_edit <- is_custom_editor() && !is.null(custom_base_players)
+      base_player <- if (is_custom_edit) custom_base_players()[[index]] else NULL
       
       catalog <- equipment_catalog()
       
@@ -248,8 +328,17 @@ player_buy_menu_server <- function(id,
         catalog$side %in% c("Both", current_side),
       ]
       
-      # Current equipment value
+      # Current equipment value and (in custom mode) remaining buy budget
       equipment_value <- calculate_equipment_value(player)
+      custom_cash_remaining <- NULL
+      if (is_custom_edit) {
+        base_player_for_budget <- custom_base_players()[[index]]
+        custom_cash_remaining <- base_player_for_budget$starting_cash -
+          calculate_custom_purchase_cost(
+            player,
+            base_player_for_budget
+          )
+      }
       
       # Three CS2-inspired columns
       div(
@@ -266,13 +355,26 @@ player_buy_menu_server <- function(id,
             value = player$name
           ),
           
-          numericInput(
-            ns("starting_cash"),
-            "STARTING CASH",
-            value = player$starting_cash,
-            min = 0,
-            max = 16000,
-            step = 50
+          div(
+            class = "form-group shiny-input-container",
+            style = "width: 100%;",
+            tags$label(
+              class = "control-label",
+              `for` = ns("starting_cash"),
+              "STARTING CASH"
+            ),
+            tags$input(
+              id = ns("starting_cash"),
+              type = "number",
+              # Match Shiny's numericInput binding so changes are sent to
+              # input$starting_cash and handled by the observer above.
+              class = "form-control shiny-input-number",
+              value = player$starting_cash,
+              min = 0,
+              max = 16000,
+              step = 50,
+              disabled = if (is_custom_edit) "disabled" else NULL
+            )
           ),
           
           div(
@@ -286,7 +388,19 @@ player_buy_menu_server <- function(id,
                 format(equipment_value, big.mark = ",")
               )
             )
-          )
+          ),
+          if (!is.null(custom_cash_remaining)) {
+            div(
+              class = "current-value",
+              span("CUSTOM CASH REMAINING"),
+              h3(
+                paste0(
+                  "$",
+                  format(custom_cash_remaining, big.mark = ",")
+                )
+              )
+            )
+          }
         ),
         
         # Three equipment columns
@@ -296,33 +410,33 @@ player_buy_menu_server <- function(id,
           # 1. Equipment
           div(
             class = "buy-column",
-            create_category("Armor", catalog, player),
-            create_category("Equipment", catalog, player)
+            create_category("Armor", catalog, player, base_player),
+            create_category("Equipment", catalog, player, base_player)
           ),
           
           # 2. Pistols
           div(
             class = "buy-column",
-            create_category("Pistols", catalog, player)
+            create_category("Pistols", catalog, player, base_player)
           ),
           
           # 3. Mid-tier
           div(
             class = "buy-column",
-            create_category("SMGs", catalog, player),
-            create_category("Heavy", catalog, player)
+            create_category("SMGs", catalog, player, base_player),
+            create_category("Heavy", catalog, player, base_player)
           ),
           
           # 4. Rifles
           div(
             class = "buy-column",
-            create_category("Rifles", catalog, player)
+            create_category("Rifles", catalog, player, base_player)
           ),
           
           # 5. Grenades
           div(
             class = "buy-column",
-            create_category("Utilities", catalog, player)
+            create_category("Utilities", catalog, player, base_player)
           )
         ),
         

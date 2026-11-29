@@ -299,6 +299,18 @@ h2, h3, h4 {
     color: #ffe0a0;
 }
 
+/* Distinguish equipment carried into the round from new purchases. */
+.buy-item.selected.carried {
+    background: #33483f !important;
+    border-color: #6f9c82 !important;
+    color: #e4f3e9 !important;
+    cursor: pointer;
+}
+
+.buy-item.selected.carried .item-price {
+    color: #b7d4c1;
+}
+
 .item-name {
     font-size: 11px;
     font-weight: bold;
@@ -586,4 +598,28 @@ h2, h3, h4 {
     line-height: 1.5;
     margin-top: 6px;
     overflow-wrap: anywhere;
+}
+
+
+/* Clickable theoretical purchases in custom mode */
+.purchase-player-button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+    color: #e6e6e6;
+    font-weight: normal;
+    background: #303640;
+    border: 1px solid #414650;
+    border-radius: 5px;
+    padding: 10px 12px;
+}
+
+.purchase-player-button:hover,
+.purchase-player-button:focus,
+.purchase-player-button:active {
+    color: #ffffff;
+    background: #414955;
+    border-color: #d4a64e;
+    outline: none;
 }

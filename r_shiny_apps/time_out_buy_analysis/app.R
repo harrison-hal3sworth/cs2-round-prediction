@@ -156,9 +156,46 @@ ui <- fluidPage(
 server <- function(input, output, session) {
   
   # Independent player data
-  players <- reactiveVal(initial_players())
-  enemy_players <- reactiveVal(initial_players())
-  
+  players <- reactiveVal(initial_players("T"))
+  enemy_players <- reactiveVal(initial_players("CT"))
+
+  custom_players <- reactiveVal(initial_players("T"))
+  custom_base_players <- reactiveVal(initial_players("T"))
+  menu_edit_custom <- reactiveVal(FALSE)
+
+  custom_mode <- reactive({
+    !is.null(input$estimate_force_buy) &&
+      !isTRUE(input$estimate_force_buy)
+  })
+
+  observeEvent(input$estimate_force_buy, {
+    if (identical(input$estimate_force_buy, FALSE)) {
+      carried_players <- players()
+      custom_players(carried_players)
+      custom_base_players(carried_players)
+    }
+  }, ignoreInit = TRUE)
+
+
+
+  # Changing the side or map starts a fresh round setup for both teams.
+  # Team 1 receives the selected side's default pistol; Team 2 receives the
+  # opposite side's default pistol. Custom loadouts reset to the same baseline.
+  observeEvent(list(input$side, input$map), {
+    req(input$side, input$map)
+    enemy_side <- if (identical(input$side, "T")) "CT" else "T"
+    fresh_team_1 <- initial_players(input$side)
+    fresh_team_2 <- initial_players(enemy_side)
+    players(fresh_team_1)
+    enemy_players(fresh_team_2)
+    custom_players(fresh_team_1)
+    custom_base_players(fresh_team_1)
+    menu_edit_custom(FALSE)
+    selected_player(NULL)
+    selected_enemy_player(NULL)
+    removeModal()
+  }, ignoreInit = TRUE)
+
   # Independent selected-player tracking
   selected_player <- reactiveVal(NULL)
   selected_enemy_player <- reactiveVal(NULL)
@@ -168,16 +205,20 @@ server <- function(input, output, session) {
   player_slots_server(
     "players",
     players,
-    selected_player
+    selected_player,
+    on_select = function(i) menu_edit_custom(FALSE)
   )
-  
+
   player_buy_menu_server(
     "buy_menu",
     players,
     selected_player,
-    reactive(input$side)
+    reactive(input$side),
+    custom_players = custom_players,
+    use_custom_players = custom_mode,
+    custom_base_players = custom_base_players,
+    edit_custom = reactive(menu_edit_custom())
   )
-  
   
   # ENEMY TEAM
   player_slots_server(
@@ -194,6 +235,19 @@ server <- function(input, output, session) {
   )
   
   
+  # Clicking a theoretical purchase opens that player's existing buy menu.
+  # The user then makes custom equipment changes in the menu on the left.
+  for (i in seq_len(5)) {
+    local({
+      player_index <- i
+      observeEvent(input[[paste0("apply_custom_buy_", player_index)]], {
+        req(isTRUE(custom_mode()))
+        menu_edit_custom(TRUE)
+        selected_player(player_index)
+      }, ignoreInit = TRUE)
+    })
+  }
+
   # ==========================================================
   # TEAM SUMMARY
   # ==========================================================
@@ -362,15 +416,14 @@ server <- function(input, output, session) {
     create_player_purchase <- function(
     original_player,
     simulated_result,
-    player_number
+    player_number,
+    clickable = FALSE
     ) {
       
       purchases <- simulated_result$purchases
       
       purchase_text <- if (nrow(purchases) == 0) {
-        
         "No purchases"
-        
       } else {
         
         paste(
@@ -383,17 +436,13 @@ server <- function(input, output, session) {
       
       original_cash <- original_player$starting_cash
       
-      div(
-        class = "purchase-player",
-        
+      purchase_content <- tagList(
         div(
           class = "purchase-player-header",
-          
           span(
             class = "purchase-player-name",
             paste("PLAYER", player_number)
           ),
-          
           span(
             class = "purchase-player-cash",
             format_cash_change(
@@ -402,12 +451,25 @@ server <- function(input, output, session) {
             )
           )
         ),
-        
         div(
           class = "purchase-player-items",
           purchase_text
         )
       )
+
+      if (clickable) {
+        actionButton(
+          inputId = paste0("apply_custom_buy_", player_number),
+          label = purchase_content,
+          class = "purchase-player purchase-player-button",
+          width = "100%"
+        )
+      } else {
+        div(
+          class = "purchase-player",
+          purchase_content
+        )
+      }
     }
     
     
@@ -415,16 +477,95 @@ server <- function(input, output, session) {
     # Build all five player purchase breakdowns
     # --------------------------------------------------------
     
-    player_purchases <- lapply(
-      seq_along(results$simulated_team_1),
-      function(i) {
-        
-        create_player_purchase(
-          original_player = current_players[[i]],
-          simulated_result = results$simulated_team_1[[i]],
-          player_number = i
+    purchase_source_players <- if (isTRUE(custom_mode())) {
+      custom_players()
+    } else {
+      current_players
+    }
+
+    if (isTRUE(custom_mode())) {
+      # Build a readable list of equipment added beyond each player's
+      # carried-in loadout. Carried equipment is not listed as a purchase.
+      custom_purchase_rows <- function(player, base_player) {
+        catalog <- equipment_catalog()
+        labels <- character()
+
+        add_label <- function(item_id, quantity = 1L) {
+          item <- catalog[catalog$id == item_id, , drop = FALSE]
+          if (nrow(item) && quantity > 0L) {
+            labels <<- c(labels, if (quantity > 1L) {
+              paste0(item$label[[1]], " x", quantity)
+            } else item$label[[1]])
+          }
+        }
+
+        if (!identical(player$primary, base_player$primary) && !is.null(player$primary)) {
+          add_label(player$primary)
+        }
+        if (!identical(player$pistol, base_player$pistol) && !is.null(player$pistol)) {
+          add_label(player$pistol)
+        }
+
+        base_armor <- if (is.null(base_player$armor)) "none" else base_player$armor
+        current_armor <- if (is.null(player$armor)) "none" else player$armor
+        if (current_armor != "none" && !identical(current_armor, base_armor)) {
+          if (identical(base_armor, "kevlar") && identical(current_armor, "helmet")) {
+            labels <- c(labels, "Helmet upgrade")
+          } else {
+            add_label(current_armor)
+          }
+        }
+
+        if (isTRUE(player$defuse_kit) && !isTRUE(base_player$defuse_kit)) {
+          add_label("defuse")
+        }
+        if (isTRUE(player$zeus) && !isTRUE(base_player$zeus)) {
+          add_label("zeus")
+        }
+
+        utility_ids <- union(names(player$utilities), names(base_player$utilities))
+        for (utility_id in utility_ids) {
+          current_count <- if (utility_id %in% names(player$utilities)) {
+            as.integer(player$utilities[[utility_id]])
+          } else 0L
+          base_count <- if (utility_id %in% names(base_player$utilities)) {
+            as.integer(base_player$utilities[[utility_id]])
+          } else 0L
+          add_label(utility_id, max(0L, current_count - base_count))
+        }
+
+        data.frame(label = labels, stringsAsFactors = FALSE)
+      }
+
+      # In custom mode, show the carried-over loadout and remaining custom
+      # budget. Do not run the automatic force/full-buy strategy for Team 1.
+      purchase_simulations <- lapply(seq_along(purchase_source_players), function(i) {
+        player <- purchase_source_players[[i]]
+        base_player <- custom_base_players()[[i]]
+        spent <- calculate_custom_purchase_cost(player, base_player)
+        list(
+          purchases = custom_purchase_rows(player, base_player),
+          remaining_cash = max(0, player$starting_cash - spent),
+          player = player,
+          equipment_value = calculate_equipment_value(player)
         )
-        
+      })
+    } else {
+      purchase_simulations <- simulate_team_buy(
+        players = purchase_source_players,
+        side = input$side
+      )
+    }
+
+    player_purchases <- lapply(
+      seq_along(purchase_simulations),
+      function(i) {
+        create_player_purchase(
+          original_player = purchase_source_players[[i]],
+          simulated_result = purchase_simulations[[i]],
+          player_number = i,
+          clickable = isTRUE(custom_mode())
+        )
       }
     )
     
@@ -492,53 +633,96 @@ server <- function(input, output, session) {
       div(
         class = "probability-group",
         
-        h5("IF YOUR TEAM FORCE / FULL BUYS"),
+        h5(if (isTRUE(custom_mode())) {
+          "YOUR TEAM'S CUSTOM LOADOUT"
+        } else {
+          "IF YOUR TEAM FORCE / FULL BUYS"
+        }),
         
-        div(
-          class = "probability-comparison",
-          
-          # Enemy saves
-          div(
-            class = "probability-option",
-            
-            h6("ENEMY SAVES"),
-            
-            h2(
-              format_probability(
-                results$buy_vs_save_probability
-              )
-            ),
-            
-            p(
-              format_equipment(
-                results$buy_vs_save_equipment
-              )
-            )
-          ),
-          
-          # Enemy also buys
-          div(
-            class = "probability-option",
-            
-            h6("ENEMY ALSO FORCES / FULL BUYS"),
-            
-            h2(
-              format_probability(
-                results$buy_vs_buy_probability
-              )
-            ),
-            
-            p(
-              format_equipment(
-                results$buy_vs_buy_equipment
-              )
-            )
-          )
+        checkboxInput(
+          "estimate_force_buy",
+          "Estimate force/full buy",
+          value = is.null(input$estimate_force_buy) ||
+            isTRUE(input$estimate_force_buy)
         ),
-        
+
+        {
+          if (isTRUE(custom_mode())) {
+            custom_current <- custom_players()
+
+            custom_vs_save <- predict_team_1_win(
+              team_1_players = custom_current,
+              team_2_players = current_enemy_players,
+              team_1_side = input$side,
+              map_name = input$map,
+              team_1_points = input$your_hltv_points,
+              team_2_points = input$enemy_hltv_points,
+              logistic_model = logistic_model
+            )
+
+            custom_vs_buy <- predict_team_1_win(
+              team_1_players = custom_current,
+              team_2_players = results$simulated_team_2_players,
+              team_1_side = input$side,
+              map_name = input$map,
+              team_1_points = input$your_hltv_points,
+              team_2_points = input$enemy_hltv_points,
+              logistic_model = logistic_model
+            )
+
+            custom_save_equipment <- calculate_side_equipment(
+              custom_current,
+              current_enemy_players,
+              input$side
+            )
+
+            custom_buy_equipment <- calculate_side_equipment(
+              custom_current,
+              results$simulated_team_2_players,
+              input$side
+            )
+
+            div(
+              class = "probability-comparison",
+              div(
+                class = "probability-option",
+                h6("ENEMY SAVES"),
+                h2(format_probability(custom_vs_save)),
+                p(format_equipment(custom_save_equipment))
+              ),
+              div(
+                class = "probability-option",
+                h6("ENEMY FORCES / FULL BUYS"),
+                h2(format_probability(custom_vs_buy)),
+                p(format_equipment(custom_buy_equipment))
+              )
+            )
+          } else {
+            div(
+              class = "probability-comparison",
+              div(
+                class = "probability-option",
+                h6("ENEMY SAVES"),
+                h2(format_probability(results$buy_vs_save_probability)),
+                p(format_equipment(results$buy_vs_save_equipment))
+              ),
+              div(
+                class = "probability-option",
+                h6("ENEMY ALSO FORCES / FULL BUYS"),
+                h2(format_probability(results$buy_vs_buy_probability)),
+                p(format_equipment(results$buy_vs_buy_equipment))
+              )
+            )
+          }
+        },
+
         p(
           class = "probability-description",
-          "Estimated chance YOUR TEAM wins in each scenario."
+          if (isTRUE(custom_mode())) {
+            "Click a player card on the left to edit the team's current equipment. Click a purchase row below to edit that player's separate custom buy."
+          } else {
+            "Estimated chance YOUR TEAM wins in each scenario."
+          }
         ),
         
         
@@ -549,7 +733,11 @@ server <- function(input, output, session) {
         div(
           class = "purchase-breakdown",
           
-          h5("YOUR TEAM'S PURCHASES"),
+          h5(if (isTRUE(custom_mode())) {
+            "CUSTOM PLAYER LOADOUTS"
+          } else {
+            "YOUR TEAM'S PURCHASES"
+          }),
           
           div(
             class = "purchase-player-list",

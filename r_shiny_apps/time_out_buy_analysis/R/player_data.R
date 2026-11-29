@@ -5,7 +5,7 @@
 
 # Five-player starting structure
 
-initial_players <- function() {
+initial_players <- function(side = "T") {
   
   lapply(seq_len(5), function(i) {
     
@@ -15,7 +15,7 @@ initial_players <- function() {
       starting_cash = 800,
       
       primary = NULL,
-      pistol = NULL,
+      pistol = if (identical(side, "T")) "glock" else "p2000",
       
       armor = "none",
       defuse_kit = FALSE,
