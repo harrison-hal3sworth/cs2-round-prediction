@@ -40,10 +40,89 @@ validate_data <- data$validate_data
 test_data <- data$test_data
 ```
 
+## 1.2 Simple Map-Side model
+
+```{r map-side-model}
+simple_lr <- glm(team_1_win ~ map_and_team_1_side + team_1_points_gap, data = train_data, family = "binomial")
+
+summary(simple_lr)
+```
+
+```{r}
+pred_val_sample <- validate_data |>
+  transmute(team_1_win = team_1_win,
+            simple_lr_predict = predict(simple_lr, validate_data, type = "response"),
+            simple_lr_confidence = 2 * abs(simple_lr_predict - 0.5),
+            
+            simple_lr_predict_binary = if_else(simple_lr_predict > 0.5, TRUE, FALSE),
+            simple_lr_correct = if_else(team_1_win == simple_lr_predict_binary, TRUE, FALSE)
+            )
+
+pred_val_sample
+
+table(pred_val_sample$team_1_win, pred_val_sample$simple_lr_predict_binary)
+
+accuracy_vec(
+  truth = factor(pred_val_sample$team_1_win, levels = c(TRUE, FALSE)), 
+  estimate = factor(pred_val_sample$simple_lr_predict_binary, levels = c(TRUE, FALSE))
+  )
+
+sensitivity_vec(
+  truth = factor(pred_val_sample$team_1_win, levels = c(TRUE, FALSE)), 
+  estimate = factor(pred_val_sample$simple_lr_predict_binary, levels = c(TRUE, FALSE))
+  )
+
+spec_vec(
+  truth = factor(pred_val_sample$team_1_win, levels = c(TRUE, FALSE)), 
+  estimate = factor(pred_val_sample$simple_lr_predict_binary, levels = c(TRUE, FALSE))
+  )
+
+roc_auc_vec(
+  truth = factor(pred_val_sample$team_1_win, levels = c(TRUE, FALSE)), 
+  estimate = as.numeric(pred_val_sample$simple_lr_predict_binary)
+  )
+```
+
+
 ```{r models}
 ls <- lm(team_1_win ~ map_and_team_1_side + team_1_equip_gap + team_1_points_gap, data = train_data)
 lr <- glm(team_1_win ~ map_and_team_1_side + team_1_equip_gap + team_1_points_gap, data = train_data, family = "binomial")
 rf <- ranger(team_1_win ~ map_name + team_1_side + team_1_equip_gap + team_1_points_gap, data = train_data)
+```
+
+```{r full-lr-model-performance}
+pred_val_sample <- validate_data |>
+  transmute(team_1_win = team_1_win,
+            full_lr_predict = predict(lr, validate_data, type = "response"),
+            full_lr_confidence = 2 * abs(full_lr_predict - 0.5),
+            
+            full_lr_predict_binary = if_else(full_lr_predict > 0.5, TRUE, FALSE),
+            full_lr_correct = if_else(team_1_win == full_lr_predict_binary, TRUE, FALSE)
+            )
+
+pred_val_sample
+
+table(pred_val_sample$team_1_win, pred_val_sample$full_lr_predict_binary)
+
+accuracy_vec(
+  truth = factor(pred_val_sample$team_1_win, levels = c(TRUE, FALSE)), 
+  estimate = factor(pred_val_sample$full_lr_predict_binary, levels = c(TRUE, FALSE))
+  )
+
+sensitivity_vec(
+  truth = factor(pred_val_sample$team_1_win, levels = c(TRUE, FALSE)), 
+  estimate = factor(pred_val_sample$full_lr_predict_binary, levels = c(TRUE, FALSE))
+  )
+
+spec_vec(
+  truth = factor(pred_val_sample$team_1_win, levels = c(TRUE, FALSE)), 
+  estimate = factor(pred_val_sample$full_lr_predict_binary, levels = c(TRUE, FALSE))
+  )
+
+roc_auc_vec(
+  truth = factor(pred_val_sample$team_1_win, levels = c(TRUE, FALSE)), 
+  estimate = as.numeric(pred_val_sample$full_lr_predict_binary)
+  )
 ```
 
 
@@ -97,7 +176,7 @@ print(coefs_std, width = Inf)
 ```{r}
 pred_val_sample <- validate_data |>
   transmute(team_1_win = team_1_win,
-            ls_predict = predict(ls, validate_data),
+            ls_predict = predict(ls, validate_data, type = "response"),
             ls_confidence = 2 * abs(ls_predict - 0.5),
             
             ls_predict_binary = if_else(ls_predict > 0.5, TRUE, FALSE),
@@ -106,7 +185,7 @@ pred_val_sample <- validate_data |>
             lr_confidence = 2 * abs(lr_predict - 0.5),
             lr_predict_binary = if_else(lr_predict > 0.5, TRUE, FALSE),
             lr_correct = if_else(team_1_win == lr_predict_binary, TRUE, FALSE),
-            rf_predict_binary = predict(rf, validate_data)$predictions,
+            rf_predict_binary = predict(rf, validate_data, type = "response")$predictions,
             rf_correct = if_else(team_1_win == rf_predict_binary, TRUE, FALSE)
             )
 
