@@ -22,15 +22,22 @@ first_round_kill <- function(rounds, kills) {
   return(res)
 }
 
-is_pistol_round <- function(data) {
-  data |> 
+get_round_type <- function(data) {
+  data |>
     mutate(
-      pistol_round = if_else(
-        round_num %in% c(1, 13),
-        TRUE,
-        FALSE
-        )
+      round_type_team_1 = case_when(
+        round_num %in% c(1, 13) ~ "pistol",
+        team_1_purchase_cost <= 5000 ~ "eco",
+        team_1_purchase_cost <= 16250 ~ "half buy",
+        team_1_purchase_cost > 16250 ~ "full buy"
+      ),
+      round_type_team_2 = case_when(
+        round_num %in% c(1, 13) ~ "pistol",
+        team_2_purchase_cost <= 5000 ~ "eco",
+        team_2_purchase_cost <= 16250 ~ "half buy",
+        team_2_purchase_cost > 16250 ~ "full buy"
       )
+    )
 }
 
 remove_overtime <- function(data) {
@@ -362,7 +369,9 @@ clean_data <- function(
     rankings,
     log_scale_equip_gap = FALSE,
     log_scale_skill_gap = FALSE,
-    include_pistol = TRUE
+    include_pistol = TRUE,
+    split = TRUE,
+    seed = 0318
     ) {
   
   # Remove incomplete games
@@ -370,6 +379,11 @@ clean_data <- function(
     filter(!str_ends(file_name, "incomplete.dem")) |>
     pull(file_name) |>
     unique()
+  
+  # If a round number appears more than once in a particular file, remove
+  bad_rounds <- rounds |> count(file_name, round_num, file_id) |> filter(n == 2)
+  
+  rounds <- rounds |> anti_join(bad_rounds, by = c("file_name", "file_id"))
   
   rounds <- rounds |>
     filter(!str_starts(file_name, "incomplete.dem"))
@@ -431,8 +445,10 @@ clean_data <- function(
   
   # If a team has no ranking or HLTV score of 0, don't include
   rounds <- rounds |> 
-    filter(!is.na(team_1_points) & !is.na(team_2_points)) |>
-    filter(team_1_points != 0 & team_2_points != 0)
+    mutate(
+      team_1_points = if_else(is.na(team_1_points), 0, team_1_points),
+      team_2_points = if_else(is.na(team_2_points), 0, team_2_points)
+    )
   
   # Don't include overtime games
   rounds <- remove_overtime(rounds)
@@ -460,9 +476,6 @@ clean_data <- function(
   
   rounds <- rounds |>
     anti_join(bad_matches, by = c("file_id", "file_name"))
-  
-  # Find pistol rounds
-  rounds <- is_pistol_round(rounds)
   
   # Calculate log diff equip
   rounds <- rounds |>
@@ -506,6 +519,9 @@ clean_data <- function(
       )
     )
   
+  # Find round type for each team
+  rounds <- get_round_type(rounds)
+  
   
   # Denote whether team_1 wins or loses
   # Denote team_1 equip gap (standard and log)
@@ -530,7 +546,7 @@ clean_data <- function(
   }
   
   if (log_scale_skill_gap) {
-    rounds$team_1_points_gap <- log(rounds$team_1_points / rounds$team_2_points)
+    rounds$team_1_points_gap <- log((rounds$team_1_points + 1) / (rounds$team_2_points + 1))
   } else {
     rounds$team_1_points_gap <- rounds$team_1_points - rounds$team_2_points
   }
@@ -541,14 +557,7 @@ clean_data <- function(
       map_and_team_1_side = interaction(map_name, team_1_side, sep = "_"),
       map_and_team_1_side = relevel(map_and_team_1_side, ref = "dust2_counter-terrorist")
     )
-  
-  # Remove pistol rounds
-  if (!include_pistol) {
-    rounds <- rounds |>
-      filter(pistol_round == FALSE)
-  }
-  
-  
+
   # Select columns
   rounds <- rounds |>
     select(
@@ -563,7 +572,8 @@ clean_data <- function(
       team_2_points,
       team_1_points_gap,
       round_num,
-      pistol_round,
+      round_type_team_1,
+      round_type_team_2,
       team_1_win,
       team_1_won_previous,
       winner,
@@ -579,6 +589,69 @@ clean_data <- function(
       team_2_equip,
       team_1_equip_gap
     )
+  
+  # Remove pistol rounds that do not have starting cash of 4000 for each team
+  bad_rounds <- rounds |>
+    filter(
+      round_type_team_1 == "pistol",
+      team_1_starting_cash != 4000 | team_2_starting_cash != 4000
+    ) |>
+    distinct(file_id, file_name)
+  
+  rounds <- rounds |>
+    anti_join(bad_rounds, by = c("file_id", "file_name"))
+  
+  # Split the data
+  
+  if (split) {
+    rounds <- train_validate_test_split(data = rounds, seed = seed)
+    
+    # Remove pistol rounds from training only
+    if (!include_pistol) {
+      rounds$train_data <- rounds$train_data |>
+        filter(round_type_team_1 != "pistol")
+    }
+    
+    return(rounds)
+  }
+    
+  if (!include_pistol) {
+    rounds <- rounds |>
+      filter(round_type_team_1 != "pistol")
+  }
+  
+  # Select columns
+  rounds <- rounds |>
+    select(
+      file_id,
+      file_name,
+      map_name,
+      team_1_side,
+      map_and_team_1_side,
+      team_1,
+      team_2,
+      team_1_points,
+      team_2_points,
+      team_1_points_gap,
+      round_num,
+      round_type_team_1,
+      round_type_team_2,
+      team_1_win,
+      team_1_won_previous,
+      winner,
+      reason,
+      planted,
+      team_1_starting_cash,
+      team_2_starting_cash,
+      team_1_carried_equip,
+      team_2_carried_equip,
+      team_1_purchase_cost,
+      team_2_purchase_cost,
+      team_1_equip,
+      team_2_equip,
+      team_1_equip_gap
+    ) 
+
   
   return(rounds)
 }

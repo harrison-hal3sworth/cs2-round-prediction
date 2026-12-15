@@ -195,7 +195,9 @@ data <- clean_data(
   sample_kills,
   historical_team_points,
   log_scale_equip_gap = FALSE,
-  log_scale_skill_gap = TRUE
+  log_scale_skill_gap = TRUE,
+  include_pistol = TRUE,
+  split = FALSE
   )
 ```
 
@@ -331,7 +333,7 @@ data |>
     theme_minimal()
 
 data |> 
-  filter(pistol_round == FALSE) |> 
+  filter(round_type_team_1 != "pistol") |> 
   ggplot(aes(x = team_1_equip_gap, fill = team_1_win)) +
     geom_histogram(color = "black", alpha = 0.5) +
     facet_wrap(~ team_1_side, ncol = 1) +

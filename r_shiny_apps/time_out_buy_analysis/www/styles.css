@@ -1,0 +1,625 @@
+
+/* =================================
+   GENERAL APPLICATION
+================================= */
+
+body {
+    background: #15171b;
+    color: #e6e6e6;
+    font-family: Arial, sans-serif;
+}
+
+.main-container {
+    max-width: 1500px;
+    padding: 25px;
+    margin: auto;
+}
+
+h2, h3, h4 {
+    color: #e5b85c;
+}
+
+.app-header {
+    background: #202329;
+    border-bottom: 2px solid #b58b43;
+    padding: 15px 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.app-header h2 {
+    margin: 0;
+    font-size: 23px;
+    letter-spacing: 1px;
+}
+
+.app-header p {
+    color: #9299a4;
+    margin: 5px 0 0;
+}
+
+
+/* =================================
+   PLAYER CARDS
+================================= */
+
+.player-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 12px;
+    margin: 20px 0;
+}
+
+.player-card {
+    background: #252930;
+    border: 1px solid #414650;
+    border-radius: 5px;
+    color: #e6e6e6;
+    padding: 15px;
+    text-align: left;
+    width: 100%;
+    white-space: normal;
+}
+
+.player-card:hover {
+    background: #303640;
+    border-color: #d4a64e;
+    color: white;
+}
+
+.player-card-header,
+.player-card-footer {
+    display: flex;
+    justify-content: space-between;
+}
+
+.player-cash {
+    color: #e5b85c;
+    font-size: 23px;
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+.player-equipment {
+    color: #aeb4bd;
+    font-size: 12px;
+    line-height: 1.8;
+    min-height: 65px;
+}
+
+.player-card-footer {
+    border-top: 1px solid #414650;
+    padding-top: 10px;
+    margin-top: 12px;
+    font-size: 11px;
+}
+
+
+/* =================================
+   TEAM SUMMARY
+================================= */
+
+.team-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-top: 30px;
+}
+
+.summary-item {
+    background: #202329;
+    border: 1px solid #414650;
+    border-radius: 5px;
+    padding: 20px;
+}
+
+
+/* =================================
+   MODAL WINDOW
+================================= */
+
+.modal-dialog {
+    width: 95vw !important;
+    max-width: 1600px !important;
+    margin: 20px auto;
+}
+
+.modal-content {
+    background: #1d2026;
+    color: #e6e6e6;
+    border: 1px solid #555d69;
+    border-radius: 5px;
+}
+
+.modal-header {
+    background: #292e36;
+    border-bottom: 2px solid #b58b43;
+    padding: 12px 20px;
+}
+
+.modal-title {
+    color: #e5b85c;
+    font-weight: bold;
+    letter-spacing: 1px;
+}
+
+.modal-body {
+    padding: 15px;
+    overflow: visible !important;
+}
+
+.modal-footer {
+    padding: 8px 15px;
+    border-top: 1px solid #414650;
+}
+
+
+/* =================================
+   PLAYER INFORMATION
+================================= */
+
+.player-settings {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr 1fr;
+    gap: 15px;
+    align-items: end;
+    background: #252930;
+    padding: 10px 15px;
+    border-radius: 4px;
+    margin-bottom: 12px;
+}
+
+.player-settings .form-group {
+    margin-bottom: 0;
+}
+
+.player-settings label {
+    color: #aeb4bd;
+    font-size: 11px;
+    letter-spacing: 1px;
+}
+
+.form-control {
+    background: #303640;
+    border: 1px solid #505865;
+    color: white;
+}
+
+.form-control:focus {
+    background: #303640;
+    color: white;
+    border-color: #d4a64e;
+    box-shadow: none;
+}
+
+.current-value {
+    background: #303640;
+    border-left: 3px solid #d4a64e;
+    padding: 5px 12px;
+    min-height: 60px;
+}
+
+.current-value span {
+    color: #aeb4bd;
+    font-size: 10px;
+}
+
+.current-value h3 {
+    margin: 3px 0;
+    font-size: 22px;
+}
+
+
+/* =================================
+   BUY MENU
+================================= */
+
+.buy-menu {
+    width: 100%;
+}
+
+.buy-columns {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 10px;
+    align-items: start;
+}
+
+.buy-column {
+    background: #252930;
+    border: 1px solid #414650;
+    border-radius: 4px;
+    padding: 10px;
+    min-width: 0;
+}
+
+.menu-category {
+    margin-bottom: 14px;
+}
+
+.menu-category:last-child {
+    margin-bottom: 0;
+}
+
+.menu-category h4 {
+    color: #e5b85c;
+    border-bottom: 1px solid #505865;
+    padding-bottom: 6px;
+    margin: 0 0 8px;
+    font-size: 12px;
+    font-weight: bold;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+}
+
+
+/* =================================
+   EQUIPMENT TILES
+================================= */
+
+.item-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 6px;
+}
+
+.buy-item {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+
+    background: #303640;
+    color: #e6e6e6;
+
+    border: 1px solid #505865;
+    border-radius: 3px;
+
+    min-width: 0;
+    height: 52px;
+    padding: 4px;
+
+    cursor: pointer;
+    user-select: none;
+    -webkit-user-select: none;
+
+    transition: background 0.12s, border-color 0.12s;
+}
+
+.buy-item:hover {
+    background: #414955;
+    border-color: #d4a64e;
+}
+
+.buy-item.selected {
+    background: #51452d;
+    border: 2px solid #d4a64e;
+    color: #ffe0a0;
+}
+
+/* Distinguish equipment carried into the round from new purchases. */
+.buy-item.selected.carried {
+    background: #33483f !important;
+    border-color: #6f9c82 !important;
+    color: #e4f3e9 !important;
+    cursor: pointer;
+}
+
+.buy-item.selected.carried .item-price {
+    color: #b7d4c1;
+}
+
+.item-name {
+    font-size: 11px;
+    font-weight: bold;
+    text-align: center;
+    line-height: 1.15;
+}
+
+.item-price {
+    color: #aeb4bd;
+    font-size: 10px;
+    margin-top: 3px;
+}
+
+.item-quantity {
+    position: absolute;
+    top: 2px;
+    right: 5px;
+    color: #e5b85c;
+    font-size: 10px;
+    font-weight: bold;
+}
+
+
+/* =================================
+   INSTRUCTIONS AND BUTTONS
+================================= */
+
+.menu-instructions {
+    color: #9299a4;
+    font-size: 10px;
+    text-align: center;
+    padding-top: 10px;
+}
+
+.menu-instructions span {
+    color: #d4a64e;
+    margin: 0 5px;
+}
+
+.close-menu {
+    background: #b58b43;
+    color: #15171b;
+    border: none;
+    font-weight: bold;
+    padding: 8px 25px;
+}
+
+.close-menu:hover {
+    background: #d4a64e;
+    color: #15171b;
+}
+
+
+/* =================================
+   TEAM SECTIONS
+================================= */
+
+.team-section {
+    margin-bottom: 35px;
+}
+
+.team-section-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.team-section-header h4 {
+    margin: 0;
+    font-size: 18px;
+    letter-spacing: 1px;
+}
+
+.team-section-header .form-group {
+    margin: 0;
+}
+
+.team-section-header label {
+    color: #aeb4bd;
+    font-size: 10px;
+    letter-spacing: 1px;
+}
+
+.header-controls {
+    display: flex;
+    align-items: center;
+    gap: 20px;
+}
+
+.header-controls .form-group {
+    margin-bottom: 0;
+}
+
+
+/* =================================
+   DASHBOARD LAYOUT
+================================= */
+
+.main-container {
+    max-width: 1500px;
+    padding: 25px;
+    margin: auto;
+}
+
+.main-container .row {
+    display: flex;
+    align-items: flex-start;
+}
+
+.main-container .row > div {
+    min-width: 0;
+}
+
+@media (max-width: 800px) {
+
+    .main-container .row {
+        display: block;
+    }
+
+}
+
+
+/* =================================
+   MATCHUP ANALYSIS
+================================= */
+
+.probability-group {
+    background: #20242c;
+    border: 1px solid #3a414d;
+    border-radius: 8px;
+    padding: 18px;
+    margin-top: 15px;
+}
+
+.probability-group > h5 {
+    color: #e5b85c;
+    font-size: 14px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    margin: 0 0 15px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #414650;
+}
+
+.probability-comparison {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+}
+
+.probability-option {
+    background: #303640;
+    border: 1px solid #414650;
+    border-radius: 5px;
+    padding: 12px;
+    min-width: 0;
+}
+
+.probability-option h6 {
+    color: #aeb4bd;
+    font-size: 11px;
+    font-weight: bold;
+    line-height: 1.4;
+    min-height: 30px;
+    margin: 0;
+}
+
+.probability-option h2 {
+    font-size: 28px;
+    margin: 12px 0;
+    overflow-wrap: anywhere;
+}
+
+.probability-option p {
+    color: #9299a4;
+    font-size: 11px;
+    margin: 0;
+    line-height: 1.6;
+}
+
+.probability-description {
+    color: #9299a4;
+    font-size: 11px;
+    margin: 15px 0 0;
+}
+
+
+/* =================================
+   RESPONSIVE LAYOUT
+================================= */
+
+@media (max-width: 800px) {
+
+    .buy-columns {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .player-settings {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .current-value {
+        grid-column: 1 / -1;
+    }
+
+}
+
+@media (max-width: 600px) {
+
+    .buy-columns {
+        grid-template-columns: 1fr;
+    }
+
+    .player-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .item-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .probability-comparison {
+        grid-template-columns: 1fr;
+    }
+
+}
+
+/* =================================
+   PURCHASE BREAKDOWN
+================================= */
+
+.purchase-breakdown {
+    margin-top: 20px;
+    padding-top: 15px;
+    border-top: 1px solid #414650;
+}
+
+.purchase-breakdown > h5 {
+    color: #e5b85c;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 1px;
+    margin: 0 0 12px;
+}
+
+.purchase-player-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.purchase-player {
+    background: #303640;
+    border: 1px solid #414650;
+    border-radius: 5px;
+    padding: 10px 12px;
+}
+
+.purchase-player-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+}
+
+.purchase-player-name {
+    color: #e5b85c;
+    font-size: 11px;
+    font-weight: bold;
+    letter-spacing: 0.5px;
+}
+
+.purchase-player-cash {
+    color: #e6e6e6;
+    font-size: 12px;
+    font-weight: bold;
+    text-align: right;
+    white-space: nowrap;
+}
+
+.purchase-player-items {
+    color: #aeb4bd;
+    font-size: 11px;
+    line-height: 1.5;
+    margin-top: 6px;
+    overflow-wrap: anywhere;
+}
+
+
+/* Clickable theoretical purchases in custom mode */
+.purchase-player-button {
+    display: block;
+    width: 100%;
+    text-align: left;
+    white-space: normal;
+    color: #e6e6e6;
+    font-weight: normal;
+    background: #303640;
+    border: 1px solid #414650;
+    border-radius: 5px;
+    padding: 10px 12px;
+}
+
+.purchase-player-button:hover,
+.purchase-player-button:focus,
+.purchase-player-button:active {
+    color: #ffffff;
+    background: #414955;
+    border-color: #d4a64e;
+    outline: none;
+}
